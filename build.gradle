@@ -12,7 +12,7 @@ plugins {
  * 项目基础信息
  */
 group = 'com'
-version = '1.5.9'
+version = '1.6.0'
 description = 'message'
 
 /**
@@ -42,7 +42,7 @@ ext {
     // RocketMQ 客户端版本，与 NAS 上 5.5 服务端同一版本线；Spring Cloud Alibaba BOM 管理为 5.3.1，5.3.1 不含 ACL 签名类，配了账号就启动失败。
     rocketmqClientVersion = '5.5.1'
     // 公共 utils 包版本，必须与本地或远程 Maven 制品保持一致。
-    utilsVersion = '2.3.0'
+    utilsVersion = '2.4.0'
     // 公共 RPC 契约包版本，必须与 provider/consumer 使用的契约保持一致。
     rpcApiVersion = '2.0.0'
 }
@@ -106,6 +106,37 @@ test {
         excludeTags 'manual-rpc'
     }
 }
+
+/**
+ * 容器集成测试（src/integrationTest）：中间件只在 CI 上用 Testcontainers 起临时容器，本机没有 Docker 时整类跳过，
+ * CI 的汇总检查不许有跳过。容器与测试凭据来自 utils 的子制品 fleet-test-support。
+ */
+testing {
+    suites {
+        integrationTest(JvmTestSuite) {
+            useJUnitJupiter()
+            dependencies {
+                implementation project()
+                implementation 'com:fleet-test-support:1.0.0'
+            }
+            targets {
+                all {
+                    testTask.configure {
+                        maxParallelForks = 1 // 同一个 JVM 里共用容器，测试类一个一个跑。
+                        shouldRunAfter(tasks.named('test'))
+                    }
+                }
+            }
+        }
+    }
+}
+
+configurations {
+    integrationTestImplementation.extendsFrom testImplementation
+    integrationTestRuntimeOnly.extendsFrom testRuntimeOnly
+}
+
+tasks.named('check') { dependsOn testing.suites.integrationTest }
 
 /**
  * Spring Cloud 依赖版本管理。

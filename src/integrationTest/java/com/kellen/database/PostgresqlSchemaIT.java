@@ -4,18 +4,22 @@ import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfo;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.kellen.message.entity.UserMessage;
+import com.kellen.test.containers.PostgresqlSchemaFixture;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.util.ArrayList;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** 服务自己的 Flyway 迁移在独占 schema 上实际执行，并回归布尔、时间与大小写不敏感比较；不连接真实业务库。 */
-@EnabledIfEnvironmentVariable(named = "FLEET_PG_TEST_URL", matches = ".+")
-class PostgresqlSchemaLiveTest extends PostgresqlSchemaFixture {
+/**
+ * 服务自己的 Flyway 迁移在 CI 起的临时 PostgreSQL 18 上实际执行（每个测试独占 schema），并回归布尔、时间与大小写不敏感比较。
+ * 本机没有 Docker 时整类跳过。
+ */
+@Testcontainers(disabledWithoutDocker = true)
+class PostgresqlSchemaIT extends PostgresqlSchemaFixture {
 
     /** 每张表都必须有的全部基础字段；undo_log 与 Flyway 记录表是框架表，除外。 */
     private static final List<String> BASE_COLUMNS = List.of("id", "code", "description", "create_time", "create_by",

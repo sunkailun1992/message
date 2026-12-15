@@ -9,7 +9,6 @@ import com.kellen.config.mq.MqContextConsumeMessageHook;
 import com.kellen.config.mybatis.MyBatisPlusConfig;
 import com.kellen.config.mybatis.MyMetaObjectHandler;
 import com.kellen.config.mybatis.MybatisPlusSecurityProperties;
-import com.kellen.database.PostgresqlSchemaFixture;
 import com.kellen.datapermission.DataPermissionProperties;
 import com.kellen.message.mapper.UserMessageMapper;
 import com.kellen.message.mq.consumer.UserAccountCreatedConsumer;
@@ -18,6 +17,9 @@ import com.kellen.message.service.query.UserMessageServiceQuery;
 import com.kellen.message.service.results.UserMessageServiceResults;
 import com.kellen.rpc.user.event.UserAccountCreatedEvent;
 import com.kellen.security.config.TenantProperties;
+import com.kellen.test.containers.PostgresqlSchemaFixture;
+import com.kellen.test.containers.SharedPostgres;
+import com.kellen.test.containers.SharedPostgres.PostgresConnection;
 import com.kellen.utils.mq.MqHeaders;
 import org.apache.rocketmq.client.hook.ConsumeMessageContext;
 import org.apache.rocketmq.common.message.MessageExt;
@@ -25,12 +27,12 @@ import org.apache.rocketmq.spring.autoconfigure.RocketMQAutoConfiguration;
 import org.apache.rocketmq.spring.support.RocketMQMessageConverter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.mybatis.spring.SqlSessionTemplate;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.messaging.support.MessageBuilder;
+import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.sql.SQLException;
 import java.time.Instant;
@@ -46,8 +48,8 @@ import static org.mockito.Mockito.mock;
 /**
  * 在独立 schema 上验证“账号已创建”事件的消费：真实的 utils 消费钩子还原上下文，真实的 Mapper、租户插件与自动填充写库。
  */
-@EnabledIfEnvironmentVariable(named = "FLEET_PG_TEST_URL", matches = ".+")
-class UserAccountCreatedConsumerLiveTest extends PostgresqlSchemaFixture {
+@Testcontainers(disabledWithoutDocker = true)
+class UserAccountCreatedConsumerIT extends PostgresqlSchemaFixture {
 
     /** utils 的消费钩子，与监听容器里注册的是同一个类。 */
     private final MqContextConsumeMessageHook hook = new MqContextConsumeMessageHook();
@@ -59,8 +61,9 @@ class UserAccountCreatedConsumerLiveTest extends PostgresqlSchemaFixture {
         assertThat(migrate(null).success).isTrue();
         Properties connection = new Properties();
         connection.setProperty("currentSchema", schema + ",public");
-        DriverManagerDataSource dataSource = new DriverManagerDataSource(System.getenv("FLEET_PG_TEST_URL"),
-                System.getenv("FLEET_PG_TEST_USERNAME"), System.getenv("FLEET_PG_TEST_PASSWORD"));
+        PostgresConnection postgres = SharedPostgres.shared();
+        DriverManagerDataSource dataSource = new DriverManagerDataSource(postgres.jdbcUrl(),
+                postgres.username(), postgres.password());
         dataSource.setConnectionProperties(connection);
         TenantProperties tenant = new TenantProperties();
         tenant.setEnabled(true);

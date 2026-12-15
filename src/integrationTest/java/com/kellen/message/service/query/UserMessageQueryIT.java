@@ -8,7 +8,6 @@ import com.baomidou.mybatisplus.spring.MybatisSqlSessionFactoryBean;
 import com.kellen.config.mybatis.MyBatisPlusConfig;
 import com.kellen.config.mybatis.MyMetaObjectHandler;
 import com.kellen.config.mybatis.MybatisPlusSecurityProperties;
-import com.kellen.database.PostgresqlSchemaFixture;
 import com.kellen.datapermission.DataPermissionProperties;
 import com.kellen.message.entity.bo.UserMessageBO;
 import com.kellen.message.entity.enums.MessageTypeEnum;
@@ -18,14 +17,17 @@ import com.kellen.message.mapper.UserMessageMapper;
 import com.kellen.message.service.impl.UserMessageServiceImpl;
 import com.kellen.message.service.results.UserMessageServiceResults;
 import com.kellen.security.SecurityUser;
-import com.kellen.security.config.TenantProperties;
 import com.kellen.security.UserContextHolder;
+import com.kellen.security.config.TenantProperties;
+import com.kellen.test.containers.PostgresqlSchemaFixture;
+import com.kellen.test.containers.SharedPostgres;
+import com.kellen.test.containers.SharedPostgres.PostgresConnection;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.mybatis.spring.SqlSessionTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.util.List;
 import java.util.Properties;
@@ -36,8 +38,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * 在独立 schema 上验证当前用户消息查询的排序与查询字段：真实的 Mapper、租户插件与 PostgreSQL。
  * 前端传来的字段名只按白名单换成列名，注入的片段与改名前的 sorting 都不进 SQL，查询照常按发送时间倒序返回。
  */
-@EnabledIfEnvironmentVariable(named = "FLEET_PG_TEST_URL", matches = ".+")
-class UserMessageQueryLiveTest extends PostgresqlSchemaFixture {
+@Testcontainers(disabledWithoutDocker = true)
+class UserMessageQueryIT extends PostgresqlSchemaFixture {
 
     private UserMessageServiceImpl service;
 
@@ -46,8 +48,9 @@ class UserMessageQueryLiveTest extends PostgresqlSchemaFixture {
         assertThat(migrate(null).success).isTrue();
         Properties connection = new Properties();
         connection.setProperty("currentSchema", schema + ",public");
-        DriverManagerDataSource dataSource = new DriverManagerDataSource(System.getenv("FLEET_PG_TEST_URL"),
-                System.getenv("FLEET_PG_TEST_USERNAME"), System.getenv("FLEET_PG_TEST_PASSWORD"));
+        PostgresConnection postgres = SharedPostgres.shared();
+        DriverManagerDataSource dataSource = new DriverManagerDataSource(postgres.jdbcUrl(),
+                postgres.username(), postgres.password());
         dataSource.setConnectionProperties(connection);
         TenantProperties tenant = new TenantProperties();
         tenant.setEnabled(true);
