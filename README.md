@@ -288,12 +288,12 @@ Admin/Zipkin 模板与三 profile 的 imports 已退役。服务 JVM 的可选 O
 
 `1.6.0` 将 `com:utils` 升到 `2.4.0`（S3 兼容存储改用 AWS SDK v2、删除 MinIO，本服务不用对象存储）：生产代码、接口与配置不变。三类真库测试移到 `src/integrationTest`，改由 CI 起临时 PostgreSQL 18 容器，不再需要 NAS 测试库和 `FLEET_PG_TEST` 开头的环境变量；CI 逐类核对实际执行数，有跳过就失败。回滚：退回 `1.5.9`（utils 2.3.0），没有数据库变更。
 
-`1.6.1` 将 `com:utils` 升到 `2.5.0`、`com:fleet-test-support` 升到 `1.1.0`（服务间熔断、并发上限与超时，kellen-workspace 设计稿 `docs/superpowers/specs/2026-12-15-service-resilience-design.md`）；生产代码、接口与数据库不变。本服务自己只改一处：`application.yml` 里两个连接池借连接最多等 1000 毫秒（原 3000），连接池占满时先报错，`DataSourcePoolBudgetTest` 按真实的 `application.yml` 建出两个池核对。对使用方的影响：
+`1.6.1` 将 `com:utils` 升到 `2.5.0`、`com:fleet-test-support` 升到 `1.1.0`（服务间熔断、并发上限与超时，kellen-workspace 设计稿 `docs/superpowers/specs/2026-12-15-service-resilience-design.md`）；生产代码、接口与数据库不变。本服务自己只改一处：`application.yml` 里两个连接池借连接最多等 1000 毫秒（原 3000）：没有空闲连接时，不管是等别人归还还是等新建连接（建连最多 3 秒），都只等 1 秒就报错。`DataSourcePoolBudgetTest` 按真实的 `application.yml` 建出两个池核对。对使用方的影响：
 
-- 调 user 的 Dubbo 接口（RPC 测试接口、资源服务器取业务上下文）按“接口 + 泳道”熔断，内部 HTTP（向 user 申请事务令牌、取事务令牌公钥）按“服务 + 泳道”熔断，每个目标同时最多 50 个调用；开关是 Nacos `traffic-governance.yaml` 的 `fleet.resilience.mode`，没配时按 off，改了不用重启。拒绝的调用不发出，Dubbo 回 `RESOURCE_EXHAUSTED`，统一重试不再重试；取业务上下文失败照旧拒绝请求，不放行。内部 HTTP 的连接超时由 5 秒改为 2 秒，两处调用自带的 5 秒时限不变。
-- user 抛出的异常不再原样传过来，只剩一句固定的话；RPC 测试接口照旧回 500 和固定提示，原因按 trace_id 查 user 的日志。
-- Redis 卡住时更快失败：Redisson 只重发 1 次，Nacos `redis.yaml` 模板加命令超时 1 秒、连接超时 2 秒。取 Keycloak 元数据与公钥连接 2 秒、整次 5 秒（原各 30 秒）。
+- 调 user 的 Dubbo 接口（RPC 测试接口、资源服务器取业务上下文）按“接口 + 泳道”熔断，内部 HTTP（向 user 申请事务令牌、取事务令牌公钥）按“服务 + 泳道”熔断；每个目标（Dubbo 按接口）、每个泳道同时最多 50 个调用，Dubbo 只算同步调用。开关是 Nacos `traffic-governance.yaml` 的 `fleet.resilience.mode`，没配时按 off，改了不用重启。拒绝的调用不发出，Dubbo 回 `RESOURCE_EXHAUSTED`，统一重试不再重试；取业务上下文失败照旧拒绝请求，不放行。内部 HTTP 的连接超时由 5 秒改为 2 秒，两处调用自带的 5 秒时限不变。
+- user 升到 utils 2.5.0 以后，它抛出的业务异常、JDK 异常传到本服务只剩 `RuntimeException("Internal error processing <接口简名>#<方法名>")`；`RpcException`（码和消息）与 Triple 状态异常照旧原样传来。这跟着 user 的版本走，本服务回滚不会恢复。RPC 测试接口照旧回 500 和固定提示；原因看 user 的日志：user 挂了 OTel agent 时按 trace_id 查，没挂时按时间和这句话查。
+- Redis 卡住时更快失败：Redisson 只重发 1 次，Nacos `redis.yaml` 模板加命令超时 1 秒、连接超时 2 秒。取 Keycloak 元数据、取公钥各是一次请求，每次建连最多 2 秒、整次最多 5 秒（原建连、读各 30 秒）；第一次校验令牌时要先后取这两样。
 - “账号已创建”事件的消费者借不到连接时 1 秒就失败，交给 RocketMQ 重试（3 次后进死信），原来等 3 秒。
 - 本服务不是 Dubbo 提供方，提供方的并发上限与异常整形对它不起作用。
 
-新增与改过的键见 `docs/ai-coding/ENVIRONMENT_CONFIG_SPEC.md`。回滚：先把 `fleet.resilience.mode` 改回 observe 或 off（2.4.0 解不出过载状态），再退回 `1.6.0`（utils 2.4.0）；没有数据库变更。
+新增与改过的键见 `docs/ai-coding/ENVIRONMENT_CONFIG_SPEC.md`。回滚：先把 `fleet.resilience.mode` 改回 observe 或 off（2.4.0 解不出过载状态），再退回 `1.6.0`（utils 2.4.0）；没有数据库变更。user 异常只剩固定一句话是 user 升级带来的，本服务回滚后不变。
