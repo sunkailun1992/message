@@ -4,7 +4,7 @@
 
 当前项目只保留消息模块基础工程、统一异常处理、DDL 入口和 AI 编码规范；不包含 `user` 服务中的用户、租户、角色、权限资源等业务类。
 
-个人公共库固定为 `com:utils:2.4.0`、`com:rpc-api:2.0.0`。个人与美联共用同一阿里云私有 Maven 地址：个人沿用 `com` group，公司保留 `com.kellen` group；artifact 名仍为 `utils` / `rpc-api`，Java package 不随 Maven 坐标改变。公共库须先完成 Maven Local 验证并独立发布私库，消费者再按精确坐标拉取；已有同版制品不得覆盖。
+个人公共库固定为 `com:utils:2.5.0`、`com:rpc-api:2.0.0`。个人与美联共用同一阿里云私有 Maven 地址：个人沿用 `com` group，公司保留 `com.kellen` group；artifact 名仍为 `utils` / `rpc-api`，Java package 不随 Maven 坐标改变。公共库须先完成 Maven Local 验证并独立发布私库，消费者再按精确坐标拉取；已有同版制品不得覆盖。
 
 ## 启动入口
 
@@ -220,7 +220,7 @@ bash scripts/check-secrets.sh
 
 ## 通用安全与架构同步
 
-公共安全依赖精确固定为 `com:utils:2.4.0`。Actuator 除 health 外要求运行时配置 `security.actuator.token` 并在 `actuatorReq` 请求头提交令牌；缺失或错误令牌一律拒绝。令牌由独立环境配置提供，不写入仓库。隔离的消费者回归测试只装配真实 MVC/Actuator 与安全链，不连接 Nacos、数据库、MQ 或远程服务；它不替代目标环境验收。
+公共安全依赖精确固定为 `com:utils:2.5.0`。Actuator 除 health 外要求运行时配置 `security.actuator.token` 并在 `actuatorReq` 请求头提交令牌；缺失或错误令牌一律拒绝。令牌由独立环境配置提供，不写入仓库。隔离的消费者回归测试只装配真实 MVC/Actuator 与安全链，不连接 Nacos、数据库、MQ 或远程服务；它不替代目标环境验收。
 
 版本由 `1.0.6` 升到 `1.0.7`。普通 `test` 排除既有 `manual-rpc` 联调标签；真实 Dubbo 联调需单独授权并显式运行。未引入用药提醒、短信供应商或新增业务 RPC。
 
@@ -287,3 +287,13 @@ Admin/Zipkin 模板与三 profile 的 imports 已退役。服务 JVM 的可选 O
 `1.5.9` 将 `com:utils` 升到 `2.3.0`，Spring Boot 升到 `4.1.3`、Spring Cloud 升到 `2025.1.5`（4.0.x 的免费支持 2026-12-31 结束）：本服务生产代码不变。Boot 4.1 把 OAuth2 资源服务器的自动配置拆成解码器与过滤器链两个类，测试里的类名一换二，行为不变。回滚：退回 `1.5.8`（Boot 4.0.9、utils 2.2.6）。
 
 `1.6.0` 将 `com:utils` 升到 `2.4.0`（S3 兼容存储改用 AWS SDK v2、删除 MinIO，本服务不用对象存储）：生产代码、接口与配置不变。三类真库测试移到 `src/integrationTest`，改由 CI 起临时 PostgreSQL 18 容器，不再需要 NAS 测试库和 `FLEET_PG_TEST` 开头的环境变量；CI 逐类核对实际执行数，有跳过就失败。回滚：退回 `1.5.9`（utils 2.3.0），没有数据库变更。
+
+`1.6.1` 将 `com:utils` 升到 `2.5.0`、`com:fleet-test-support` 升到 `1.1.0`（服务间熔断、并发上限与超时，kellen-workspace 设计稿 `docs/superpowers/specs/2026-12-15-service-resilience-design.md`）；生产代码、接口与数据库不变。本服务自己只改一处：`application.yml` 里两个连接池借连接最多等 1000 毫秒（原 3000），连接池占满时先报错，`DataSourcePoolBudgetTest` 按真实的 `application.yml` 建出两个池核对。对使用方的影响：
+
+- 调 user 的 Dubbo 接口（RPC 测试接口、资源服务器取业务上下文）按“接口 + 泳道”熔断，内部 HTTP（向 user 申请事务令牌、取事务令牌公钥）按“服务 + 泳道”熔断，每个目标同时最多 50 个调用；开关是 Nacos `traffic-governance.yaml` 的 `fleet.resilience.mode`，没配时按 off，改了不用重启。拒绝的调用不发出，Dubbo 回 `RESOURCE_EXHAUSTED`，统一重试不再重试；取业务上下文失败照旧拒绝请求，不放行。内部 HTTP 的连接超时由 5 秒改为 2 秒，两处调用自带的 5 秒时限不变。
+- user 抛出的异常不再原样传过来，只剩一句固定的话；RPC 测试接口照旧回 500 和固定提示，原因按 trace_id 查 user 的日志。
+- Redis 卡住时更快失败：Redisson 只重发 1 次，Nacos `redis.yaml` 模板加命令超时 1 秒、连接超时 2 秒。取 Keycloak 元数据与公钥连接 2 秒、整次 5 秒（原各 30 秒）。
+- “账号已创建”事件的消费者借不到连接时 1 秒就失败，交给 RocketMQ 重试（3 次后进死信），原来等 3 秒。
+- 本服务不是 Dubbo 提供方，提供方的并发上限与异常整形对它不起作用。
+
+新增与改过的键见 `docs/ai-coding/ENVIRONMENT_CONFIG_SPEC.md`。回滚：先把 `fleet.resilience.mode` 改回 observe 或 off（2.4.0 解不出过载状态），再退回 `1.6.0`（utils 2.4.0）；没有数据库变更。
