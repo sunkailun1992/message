@@ -28,7 +28,7 @@ config 与 discovery 共用 custom.nacos-ip/custom.namespace。Dubbo、Nacos AI 
 
 | 键 | 在哪 | 本服务的值 | 改后 |
 |---|---|---|---|
-| `fleet.resilience.mode` | Nacos `DEFAULT_GROUP/traffic-governance.yaml` | 没配时 off，模板 observe | 不用重启 |
+| `fleet.resilience.mode` | Nacos `DEFAULT_GROUP/traffic-governance.yaml` | 没配时 off；模板上线时 observe，2026-12-23 起 enforce | 不用重启 |
 | `fleet.resilience.breaker.*`、`max-concurrent-calls`、`targets` | 同上 | 同 utils 模板：最近 10 次、最少 5 次、失败率 50%、打开 10 秒；每个目标（Dubbo 按接口）、每个泳道同时最多 50 个，Dubbo 只算同步调用；`targets` 模板为空 `{}` | 不用重启 |
 | `fleet.resilience.max-concurrent-requests` | 同上 | 32；本服务不是 Dubbo 提供方，不起作用 | 不用重启 |
 | `fleet.http.internal.connect-timeout` | 本服务（模板未写） | 2s（原 5 秒）；本服务的内部 HTTP 只有向 user 申请事务令牌、取事务令牌公钥，两处自带 5 秒时限 | 重启 |
