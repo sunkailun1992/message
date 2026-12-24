@@ -17,7 +17,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * message 调用 user Dubbo RPC 的真实集成测试。
  *
- * <p>运行前需要本机 Nacos、user Dubbo provider 和测试数据就绪。</p>
+ * <p>运行前需要 Nacos、user Dubbo provider 和测试数据就绪。连哪个环境由部署时的五个变量决定（{@code GITHUB_NACOS_SERVER_ADDR}、
+ * {@code GITHUB_NACOS_NAMESPACE}、{@code GITHUB_NACOS_GROUP}、{@code GITHUB_NACOS_USERNAME}、{@code GITHUB_NACOS_PASSWORD}），
+ * 放进进程环境或本机私有的 {@code config/application-dev.yml}；地址与命名空间不带默认值，缺了启动失败。</p>
  */
 @Tag("manual-rpc")
 @DisabledIfEnvironmentVariable(named = "CI", matches = "true")
