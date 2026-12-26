@@ -20,6 +20,8 @@ import com.kellen.security.config.TenantProperties;
 import com.kellen.test.containers.PostgresqlSchemaFixture;
 import com.kellen.test.containers.SharedPostgres;
 import com.kellen.test.containers.SharedPostgres.PostgresConnection;
+import com.kellen.traffic.CanaryAutoConfiguration;
+import com.kellen.traffic.CanaryTestPolicies;
 import com.kellen.utils.mq.MqHeaders;
 import org.apache.rocketmq.client.hook.ConsumeMessageContext;
 import org.apache.rocketmq.common.message.MessageExt;
@@ -52,7 +54,7 @@ import static org.mockito.Mockito.mock;
 class UserAccountCreatedConsumerIT extends PostgresqlSchemaFixture {
 
     /** utils 的消费钩子，与监听容器里注册的是同一个类。 */
-    private final MqContextConsumeMessageHook hook = new MqContextConsumeMessageHook();
+    private final MqContextConsumeMessageHook hook = new MqContextConsumeMessageHook(CanaryTestPolicies.stable("message"));
 
     private UserAccountCreatedConsumer consumer;
 
@@ -133,7 +135,8 @@ class UserAccountCreatedConsumerIT extends PostgresqlSchemaFixture {
                 {"eventId":"%s","occurredAt":"2026-11-20T09:30:00Z","tenantId":"t","userId":"u","username":"xiaoming",\
                 "nickname":"小明","addedLater":{"any":1}}""".formatted(eventId);
         new ApplicationContextRunner()
-                .withConfiguration(AutoConfigurations.of(RocketMQAutoConfiguration.class, MqAutoConfiguration.class))
+                .withConfiguration(AutoConfigurations.of(CanaryAutoConfiguration.class, RocketMQAutoConfiguration.class,
+                        MqAutoConfiguration.class))
                 .withPropertyValues("rocketmq.name-server=127.0.0.1:9876")
                 .run(context -> {
                     Object converted = context.getBean(RocketMQMessageConverter.class).getMessageConverter()

@@ -17,9 +17,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * message 调用 user Dubbo RPC 的真实集成测试。
  *
- * <p>运行前需要 Nacos、user Dubbo provider 和测试数据就绪。不给变量时连 {@code application-dev.yml} 里写的开发环境；要连别处时给五个变量
+ * <p>运行前需要 Nacos、user Dubbo provider 和测试数据就绪。不给变量时连 {@code application-prod.yml} 里写的那一套；要连别处时给五个变量
  * （{@code GITHUB_NACOS_SERVER_ADDR}、{@code GITHUB_NACOS_NAMESPACE}、{@code GITHUB_NACOS_GROUP}、{@code GITHUB_NACOS_USERNAME}、
- * {@code GITHUB_NACOS_PASSWORD}），放进进程环境或本机私有的 {@code config/application-dev.yml}。</p>
+ * {@code GITHUB_NACOS_PASSWORD}），放进进程环境或本机私有的 {@code config/application-prod.yml}。</p>
  */
 @Tag("manual-rpc")
 @DisabledIfEnvironmentVariable(named = "CI", matches = "true")
